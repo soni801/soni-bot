@@ -21,7 +21,7 @@ export default class Response implements Command
     client: Client;
     logger = new Logger(Response.name);
     category: 'fun' = 'fun';
-    private _responses: ResponseObject[];
+    private _responses: ResponseObject[] | null = null;
 
     /**
      * Creates a new response command
@@ -36,7 +36,9 @@ export default class Response implements Command
     {
         this.client = client;
 
-        this.loadResponses().then(() => this.logger.info('Loaded responses'));
+        this.loadResponses()
+            .then(() => this.logger.info('Loaded responses'))
+            .catch(() => this.logger.warn('Failed to load responses'));
     }
 
     /**
@@ -51,6 +53,20 @@ export default class Response implements Command
      */
     async execute(i: ChatInputCommandInteraction<'cached'>): Promise<Message>
     {
+        if (!this._responses) return await i.editReply({
+            embeds: [
+                this.client.defaultEmbed()
+                    .setColor(CONSTANTS.COLORS.warning)
+                    .setTitle('Responses')
+                    .addFields([
+                        {
+                            name: 'Responses unavailable',
+                            value: 'The response list is currently unavailable'
+                        }
+                    ])
+            ]
+        });
+
         const response = this._responses.find(r => r.id === i.options.getString('response', true));
 
         if (!response) return await i.editReply({
@@ -93,12 +109,28 @@ export default class Response implements Command
      */
     async loadResponses(): Promise<void>
     {
-        // Add a 'value' field to the response list to be able to directly use it in the autocomplete handler
-        this._responses = (await axios.get<ResponseObject[]>('https://responses.yessness.com/responses.json')).data.map((r: ResponseObject) =>
-            ({
-                ...r,
-                value: r.id
-            }));
+        const maxAttempts = 3;
+        for (let attempt = 1; attempt <= maxAttempts; attempt++)
+        {
+            this.logger.debug(`Loading responses (attempt ${attempt}/${maxAttempts})`);
+            try
+            {
+                const { data } = await axios.get<ResponseObject[]>('https://responses.yessness.com/responses.json', {
+                    signal: AbortSignal.timeout(5000)
+                });
+
+                // Add a 'value' field to the response list to be able to directly use it in the autocomplete handler
+                this._responses = data.map(r => ({ ...r, value: r.id }));
+
+                return;
+            }
+            catch (e)
+            {
+                this.logger.debug(`Failed to load responses (attempt ${attempt}/${maxAttempts}): ${e}`);
+            }
+        }
+
+        return Promise.reject();
     }
 
     /**
@@ -128,6 +160,8 @@ export default class Response implements Command
      */
     async handleAutocomplete(i: AutocompleteInteraction<'cached'>): Promise<void>
     {
+        if (!this._responses) return await i.respond([]);
+
         // Get the focused value
         const focusedValue = i.options.getFocused();
 
