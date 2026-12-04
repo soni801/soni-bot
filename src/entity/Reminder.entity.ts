@@ -2,11 +2,11 @@ import { BaseEntity, Column, Entity, Index, PrimaryGeneratedColumn } from 'typeo
 
 export enum RecurrenceType
 {
-    Hourly = 'hourly',
-    Daily = 'daily',
-    Weekly = 'weekly',
-    Monthly = 'monthly',
-    Yearly = 'yearly'
+    Hourly,
+    Daily,
+    Weekly,
+    Monthly,
+    Yearly
 }
 
 /**
@@ -29,7 +29,7 @@ const RecurrenceUnit: Record<RecurrenceType, string> = {
  */
 export function formatRecurrence(recurrence: RecurrenceType, interval = 1): string
 {
-    return interval === 1 ? recurrence : `every ${interval} ${RecurrenceUnit[recurrence]}s`;
+    return interval === 1 ? RecurrenceUnit[recurrence] : `every ${interval} ${RecurrenceUnit[recurrence]}s`;
 }
 
 /**
@@ -72,8 +72,7 @@ export default class ReminderEntity extends BaseEntity
     active: boolean;
 
     @Column({
-        type: 'enum',
-        enum: RecurrenceType,
+        type: 'smallint',
         nullable: true,
         default: null
     })
