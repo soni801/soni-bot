@@ -34,10 +34,12 @@ export default class Reminder implements Command
             .setDescription('The reminder to use')
             .setRequired(true)
             .setAutocomplete(true),
-        recurrenceOption: new SlashCommandStringOption()
+        recurrenceOption: new SlashCommandIntegerOption()
             .setName('recurrence')
             .setDescription('How often the reminder should repeat')
-            .addChoices(...Object.entries(RecurrenceType).map(([name, value]) => ({ name, value }))),
+            .addChoices(...Object.entries(RecurrenceType)
+                .filter((entry): entry is [string, RecurrenceType] => typeof entry[1] === 'number')
+                .map(([name, value]) => ({ name, value }))),
         recurrenceIntervalOption: new SlashCommandIntegerOption()
             .setName('every')
             .setDescription('Repeat every N units of the recurrence, e.g. 3 with monthly = every 3 months')
@@ -83,11 +85,11 @@ export default class Reminder implements Command
                 const hours = i.options.getInteger('hours', false);
                 const minutes = i.options.getInteger('minutes', false);
                 const seconds = i.options.getInteger('seconds', false);
-                const recurrence = i.options.getString('recurrence', false) as RecurrenceType | null;
+                const recurrence = i.options.getInteger('recurrence', false) as RecurrenceType | null;
                 const recurrenceInterval = i.options.getInteger('every', false) ?? 1;
 
                 // An interval is meaningless without a recurrence type
-                if (!recurrence && recurrenceInterval !== 1) return await this._replyMissingRecurrence(i);
+                if (recurrence === null && recurrenceInterval !== 1) return await this._replyMissingRecurrence(i);
 
                 // Make sure content is within a reasonable length limit
                 if (content.length > 1000) return await i.editReply({ embeds: [
@@ -130,7 +132,7 @@ export default class Reminder implements Command
                             },
                             {
                                 name: "\u200b",
-                                value: `You will be reminded at <t:${(due.getTime() / 1000).toFixed(0)}:f>${recurrence ? `, repeating ${formatRecurrence(recurrence, recurrenceInterval)}` : ''}`
+                                value: `You will be reminded at <t:${(due.getTime() / 1000).toFixed(0)}:f>${recurrence !== null ? `, repeating ${formatRecurrence(recurrence, recurrenceInterval)}` : ''}`
                             }
                         ])
                 ] });
@@ -146,11 +148,11 @@ export default class Reminder implements Command
                 const hour = i.options.getInteger('hour', false);
                 const minute = i.options.getInteger('minute', false);
                 const second = i.options.getInteger('second', false);
-                const recurrence = i.options.getString('recurrence', false) as RecurrenceType | null;
+                const recurrence = i.options.getInteger('recurrence', false) as RecurrenceType | null;
                 const recurrenceInterval = i.options.getInteger('every', false) ?? 1;
 
                 // An interval is meaningless without a recurrence type
-                if (!recurrence && recurrenceInterval !== 1) return await this._replyMissingRecurrence(i);
+                if (recurrence === null && recurrenceInterval !== 1) return await this._replyMissingRecurrence(i);
 
                 // Make sure content is within a reasonable length limit
                 if (content.length > 1000) return await i.editReply({ embeds: [
@@ -194,7 +196,7 @@ export default class Reminder implements Command
                             },
                             {
                                 name: "\u200b",
-                                value: `You will be reminded at <t:${(due.getTime() / 1000).toFixed(0)}:f>${recurrence ? `, repeating ${formatRecurrence(recurrence, recurrenceInterval)}` : ''}`
+                                value: `You will be reminded at <t:${(due.getTime() / 1000).toFixed(0)}:f>${recurrence !== null ? `, repeating ${formatRecurrence(recurrence, recurrenceInterval)}` : ''}`
                             }
                         ])
                 ] });
@@ -207,7 +209,7 @@ export default class Reminder implements Command
 
                 // Determine the output (relevant reminders, stringified)
                 let output = '';
-                reminders.forEach(r => output += `\u2022 \`${r.content}\`, due <t:${(r.due.getTime() / 1000).toFixed(0)}:R>${r.recurrence ? ` (repeats ${formatRecurrence(r.recurrence, r.recurrenceInterval)})` : ''}\n`);
+                reminders.forEach(r => output += `\u2022 \`${r.content}\`, due <t:${(r.due.getTime() / 1000).toFixed(0)}:R>${r.recurrence !== null ? ` (repeats ${formatRecurrence(r.recurrence, r.recurrenceInterval)})` : ''}\n`);
                 if (output.length === 0) output = "You have no active reminders.\nCreate one with `/reminder create`.";
 
                 // Send result to the user
@@ -308,19 +310,6 @@ export default class Reminder implements Command
                 // Fetch data from command
                 const reminderId = i.options.getString('reminder', true);
                 const content = i.options.getString('content', true);
-
-                // Make sure content is within a reasonable length limit
-                if (content.length > 1000) return await i.editReply({ embeds: [
-                    this.client.defaultEmbed()
-                        .setColor(CONSTANTS.COLORS.warning)
-                        .setTitle('An error occurred')
-                        .addFields([
-                            {
-                                name: 'Invalid content',
-                                value: 'The reminder content cannot exceed 1000 characters'
-                            }
-                        ])
-                ] });
 
                 // Get the reminder
                 const reminder = (await this.client.fetchReminders(false, i.user.id)).find(r => r.id === parseInt(reminderId));
@@ -461,7 +450,7 @@ export default class Reminder implements Command
                         .setDescription('The number of seconds to be reminded')
                         .setMinValue(0)
                         .setMaxValue(59))
-                    .addStringOption(this._commandOptions.recurrenceOption)
+                    .addIntegerOption(this._commandOptions.recurrenceOption)
                     .addIntegerOption(this._commandOptions.recurrenceIntervalOption))
                 .addSubcommand(command => command.setName('absolute')
                     .setDescription('Create a reminder at a specific time')
@@ -506,7 +495,7 @@ export default class Reminder implements Command
                         .setDescription('The second to be reminded')
                         .setMinValue(0)
                         .setMaxValue(59))
-                    .addStringOption(this._commandOptions.recurrenceOption)
+                    .addIntegerOption(this._commandOptions.recurrenceOption)
                     .addIntegerOption(this._commandOptions.recurrenceIntervalOption)))
             .addSubcommand(command => command.setName('list')
                 .setDescription('List all your reminders'))
