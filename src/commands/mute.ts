@@ -112,8 +112,8 @@ export default class Mute implements Command
                 .setTitle('Invalid user')
                 .addFields([
                     {
-                        name: 'You cannot mute yourself',
-                        value: 'silly goofy'
+                        name: 'Choose someone else, silly',
+                        value: 'Use `/muteme` to mute yourself.'
                     }
                 ])
         ] });
