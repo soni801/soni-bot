@@ -168,7 +168,7 @@ export default class Reminder implements Thread
         this._logger.info(`Reminded ${user.username} of reminder #${reminder.id}`);
 
         // Reschedule recurring reminders, otherwise mark the reminder as inactive
-        if (reminder.recurrence)
+        if (reminder.recurrence !== null)
         {
             // Skip any occurrences that were missed (e.g. while the bot was offline)
             let due = reminder.due;
